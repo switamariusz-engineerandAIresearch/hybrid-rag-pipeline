@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hybrid-rag-pipeline"
+version = "0.1.0"
+description = "Hybrid BM25 and dense retrieval with a local cross-encoder reranker."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "sentence-transformers>=3.0",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+cohere = ["cohere>=5.11"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+hybrid-rag = "hybrid_rag.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
