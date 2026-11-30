@@ -1,0 +1,242 @@
+[
+  {
+    "id": "wal-recovery",
+    "title": "Write-ahead log recovery",
+    "text": "A write-ahead log makes a storage engine durable by appending a description of each change before the changed page is treated as committed. The commit is acknowledged only after the commit record itself has been flushed to the log. On restart, recovery walks those records: it redoes changes that belong to a transaction with a commit record and discards or undoes changes that never committed. The result is that a crash loses only uncommitted work, not acknowledged transactions."
+  },
+  {
+    "id": "checkpoint-recovery",
+    "title": "Checkpoints and recovery start",
+    "text": "A checkpoint records a log position at which every dirty page older than that position has been written back to the data files. Recovery can therefore begin at the checkpoint instead of the first byte of the log, which keeps restart time bounded as the log grows. The checkpoint does not replace the log. Redo still applies committed records that sit after the checkpoint, and incomplete transactions are still rolled back. Taking checkpoints more often shortens recovery and does not change the commit protocol."
+  },
+  {
+    "id": "request-log-replay",
+    "title": "Replaying an edge request log",
+    "text": "An edge proxy can append each HTTP request to an operations log before it returns a status code. After a process crash, an operator discards incomplete requests that never received a response and redoes committed exports by replaying the requests that were fully recorded. That replay runs in a job runner above the database. It reconstructs side effects of the API, and it does not restore the storage engine's own pages or decide which database transactions committed."
+  },
+  {
+    "id": "replica-log-apply",
+    "title": "Applying a replicated log on a follower",
+    "text": "A follower that falls behind asks the leader for log entries past its match index. The leader ships those entries, and the follower appends them and applies the ones the leader has marked committed. If the follower has a conflicting uncommitted suffix, it deletes that suffix before appending the leader's entries. This is how a replica catches up. It is not the procedure a standalone storage engine uses to rebuild its own pages after a local crash."
+  },
+  {
+    "id": "btree-lookups",
+    "title": "B-tree point lookups",
+    "text": "A B-tree keeps keys ordered in fixed-size pages, with internal pages storing separator keys and leaf pages storing the records or pointers to them. A point lookup follows a short path from the root to a single leaf, which is why a B-tree is a strong default when the workload is selective reads and updates of individual keys. Range scans are also efficient because leaves are linked in key order. The structure pays for that read pattern by updating the leaf in place, so a random write workload dirties pages scattered across the file."
+  },
+  {
+    "id": "lsm-ingestion",
+    "title": "LSM-trees for write-heavy ingestion",
+    "text": "A log-structured merge tree absorbs writes into an in-memory memtable and flushes it as an immutable sorted run. Later compactions merge those runs. An engine prefers this shape when the workload is a high rate of inserts or updates and the working set does not fit in memory, because sequential flushes avoid the random page writes a B-tree would do on every key. Reads become more expensive: a lookup may consult the memtable and several runs. That tradeoff is worthwhile when write throughput and sequential I/O matter more than single-key read latency."
+  },
+  {
+    "id": "lsm-bloom-filters",
+    "title": "Bloom filters on LSM runs",
+    "text": "Each immutable run in an LSM-tree can store a Bloom filter of its keys. A point lookup probes the filter before opening the run. If the filter says the key is absent, the engine skips that file and avoids a disk read. If the filter says the key may be present, the engine searches the run, because a Bloom filter can report false positives but not false negatives when it is built for membership. The filters are what make multi-run lookups cheap enough to use an LSM-tree for mixed workloads, and they do not themselves store the row values."
+  },
+  {
+    "id": "covering-indexes",
+    "title": "Covering indexes",
+    "text": "A covering index stores, in the index leaf, every column the query needs. The planner can then answer the query by reading the index alone, without following pointers to the base table row, which is often called an index-only scan. This helps when the same narrow projection is read far more often than the rest of the row. The cost is extra write work: an insert or update must maintain those included columns in the secondary index as well as in the table."
+  },
+  {
+    "id": "lsm-write-amplification",
+    "title": "Write amplification during compaction",
+    "text": "Compaction rewrites sorted runs so that a key updated many times is not left scattered across dozens of files. Each rewrite copies bytes that were already flushed, so the data volume written to disk is a multiple of the logical update. That multiple is write amplification. Leveled compaction keeps it steadier by merging a file into the next level, while a size-tiered policy writes less during ingestion and pays more when a large merge finally runs. Write amplification is a cost of the LSM design, not a reason the memtable exists."
+  },
+  {
+    "id": "mvcc-snapshots",
+    "title": "MVCC snapshots",
+    "text": "Multi-version concurrency control lets a reader see a snapshot of rows that were committed as of a chosen timestamp or transaction id, without blocking writers. An update creates a new version and leaves the old one in place until no snapshot needs it. Readers do not take locks on the rows they scan, so a long analytical query does not stall OLTP updates. Writers still conflict with other writers on the same row. Visibility rules, not a reader lock, are what hide uncommitted and future versions."
+  },
+  {
+    "id": "snapshot-write-skew",
+    "title": "Write skew under snapshot isolation",
+    "text": "Snapshot isolation gives each transaction a snapshot of committed data and then allows the commit if its own writes do not conflict. That still permits write skew. Two transactions can read the same predicate, each decide that a constraint holds, and write disjoint items that together violate the constraint. Neither update touches the other's row, so the conflict check passes. Preventing that anomaly needs a true serializable scheme, such as predicate locks or serialization-graph checking, on top of the snapshot."
+  },
+  {
+    "id": "two-phase-locking",
+    "title": "Two-phase locking",
+    "text": "Under two-phase locking a transaction acquires locks as it reads and writes, and it does not release any lock until it is ready to end. A shared lock is held for a read and an exclusive lock for a write. Another transaction that wants to read a row must wait until the exclusive lock is released, so it cannot observe an uncommitted write. The growing phase followed by a shrinking phase is what gives the basic conflict serializability guarantee. Deadlocks are possible because two transactions can each hold a lock the other needs."
+  },
+  {
+    "id": "deadlock-waits-for",
+    "title": "Deadlock detection with a waits-for graph",
+    "text": "A deadlock detector builds a waits-for graph whose edges mean one transaction is blocked on a lock held by another. A cycle in that graph is a deadlock. The engine picks a victim, aborts it, and releases its locks so the others can proceed. Detection lets the system grant locks freely and react only when a cycle appears. Prevention schemes such as always locking resources in a global order avoid the cycle instead of searching for it. Detection does not choose the isolation level."
+  },
+  {
+    "id": "isolation-levels",
+    "title": "Isolation levels",
+    "text": "Isolation levels name which anomalies a transaction is protected from. Read committed hides uncommitted writes but allows non-repeatable reads. Repeatable read, in many systems, keeps a stable snapshot of rows already read. Snapshot isolation is stronger against some read anomalies and still allows write skew. Serializable forbids the anomalies that would distinguish the execution from a serial order. The labels are guarantees about observable results. They are not a particular lock or version implementation, though locking and MVCC are how engines implement them."
+  },
+  {
+    "id": "two-phase-commit",
+    "title": "Two-phase commit",
+    "text": "Two-phase commit lets a coordinator commit or abort a transaction that has done work on several databases. In the first phase every participant prepares: it durably promises that it can either commit or roll back, and it reports that vote. If every vote is yes, the coordinator writes a commit decision and tells each participant to commit. If any vote is no, or a participant does not answer in time, the coordinator writes an abort and the participants roll back. The prepare step is a promise about a local transaction, not a consensus ballot."
+  },
+  {
+    "id": "saga-compensation",
+    "title": "Sagas and compensating actions",
+    "text": "A saga splits a business process into local transactions, each with a compensating action. When a later step fails, the saga runs the compensations of the steps that already committed, in reverse order, instead of holding locks across services until a global commit. The data is not atomically committed. Other transactions can observe the intermediate steps. Compensations are application-defined, so they must be written to undo the business effect even if the original call cannot be perfectly reversed."
+  },
+  {
+    "id": "transactional-outbox",
+    "title": "Transactional outbox",
+    "text": "The outbox pattern avoids a distributed transaction between a service database and a message broker. The service inserts the business row and an outbox row in the same local transaction. A separate publisher reads the outbox and sends the event, marking the row as published only after the broker accepts it. If the process dies after the commit and before the send, the outbox row is still there and the publisher retries. Readers of the database never rely on a broker round-trip to make the local write durable."
+  },
+  {
+    "id": "idempotency-keys",
+    "title": "Idempotency keys",
+    "text": "An idempotency key is a client-generated identifier stored with the first attempt of an unsafe request, such as a payment charge. If the same key arrives again, the server returns the recorded result instead of performing the charge a second time. The key has to be unique per logical operation and retained at least as long as clients will retry. This protects against duplicate submissions. It does not by itself order concurrent updates to other rows, and it is enforced by the application or an API gateway rather than by the log of a message bus."
+  },
+  {
+    "id": "raft-leader-election",
+    "title": "Raft leader election",
+    "text": "Raft divides time into terms. A follower that hears no heartbeat before its election timeout increments the term, becomes a candidate, and requests votes from the other servers. A server grants its vote to at most one candidate per term, and only to a candidate whose log is at least as up to date as its own. A candidate that collects votes from a majority becomes the leader for that term and begins sending heartbeats. A split vote elects nobody; the candidates wait out a fresh randomized timeout and try again."
+  },
+  {
+    "id": "raft-log-replication",
+    "title": "Raft log replication",
+    "text": "The Raft leader appends client commands to its log and replicates each entry to the followers. An entry is committed once it is stored on a majority of servers, and the leader then applies it to the state machine and responds to the client. Followers reject entries that do not match the previous index and term, which forces the leader to rewind and overwrite a conflicting suffix. Replication assumes a leader has already been elected. It does not describe how that leader is chosen."
+  },
+  {
+    "id": "paxos-prepare-phase",
+    "title": "Prepare phase in single-decree Paxos",
+    "text": "In single-decree Paxos a proposer starts with a prepare request carrying a ballot number higher than any it has used before. An acceptor promises not to accept proposals numbered below that ballot, and it replies with the highest-numbered proposal it has already accepted, if any. The proposer then sends an accept request. If a majority reported an already accepted value, the proposer must re-propose that value; otherwise it may propose its own. The prepare phase is how a proposer obtains a majority promise and learns any value it is required to carry forward. It does not commit a database transaction."
+  },
+  {
+    "id": "raft-leader-leases",
+    "title": "Raft leader leases",
+    "text": "A leader lease lets a Raft leader serve reads locally for a bounded time after it has heard from a majority. Followers refuse to grant a vote to a new candidate until the lease they know about has expired, so two leaders do not both believe they may serve reads. The lease depends on bounded clock drift between servers, because a follower must agree on when the lease ends. It shortens the read path. It is not the vote-counting procedure that elects the leader in the first place."
+  },
+  {
+    "id": "lamport-clocks",
+    "title": "Lamport clocks",
+    "text": "A Lamport clock is a scalar counter. A process increments it before each local event and sends the counter with each message. The receiver sets its clock to one more than the maximum of its own counter and the counter in the message. If event A happened before event B, A's clock is less than B's. The converse is not true: a smaller clock does not prove that A happened before B, so the scalar clock cannot show that two events were concurrent. The counter is not read from a wall clock."
+  },
+  {
+    "id": "vector-clocks",
+    "title": "Vector clocks",
+    "text": "A vector clock assigns each process its own counter. A process increments its own component on a local event and merges component-wise by taking maxima when it receives a message. One event happened before another when every component of its vector is less than or equal and at least one is strictly less. If neither vector is less than the other, the events are concurrent. That comparison is what a scalar Lamport clock cannot do. The vector still does not measure physical time."
+  },
+  {
+    "id": "ntp-synchronization",
+    "title": "NTP wall-clock synchronization",
+    "text": "The Network Time Protocol estimates the offset between a machine's wall clock and a hierarchy of time servers. It exchanges timestamps, measures the round trip, and assumes the delay is symmetric to compute a correction. Operators use it so that log lines and leases across machines refer to similar civil time. NTP does not define a happens-before order. Two events can receive timestamps that disagree with causality when clocks are adjusted, and a synchronized wall clock is still a physical clock."
+  },
+  {
+    "id": "commit-wait-uncertainty",
+    "title": "Commit wait and uncertainty windows",
+    "text": "Some transactional systems assign a commit timestamp from a physical clock and then wait out an uncertainty window before making the commit visible. The wait is long enough that any other server's clock, within a known error bound, has passed the commit timestamp. Later readers that pick a timestamp after that wait can trust they see the committed write. The technique bounds true-time error. It is a wall-clock protocol with a delay, not a logical counter that is incremented on send and receive."
+  },
+  {
+    "id": "consistent-hashing",
+    "title": "Consistent hashing",
+    "text": "Consistent hashing places both keys and nodes on a ring and assigns each key to the next node clockwise. Adding a node takes over only the keys that now fall between the new node and its predecessor. The other keys stay where they are. Virtual nodes, several ring positions per physical server, keep the transferred ranges from clumping on one machine. The point of the ring is to limit movement when membership changes. It does not define how many replicas must acknowledge a write."
+  },
+  {
+    "id": "quorum-replication",
+    "title": "Quorum reads and writes",
+    "text": "In a quorum system a write is acknowledged to the client only after W replicas have stored it, and a read waits for R replicas to reply. Choosing R + W greater than the number of replicas N guarantees the read set and the write set overlap, so a read sees the latest write if each value carries a version. A common choice is a majority for both. The coordinator still has to reconcile replicas that returned older versions. The quorum sizes are the acknowledgements the coordinator waits for, not a hashing scheme."
+  },
+  {
+    "id": "hinted-handoff",
+    "title": "Hinted handoff",
+    "text": "If a replica that should store a write is unreachable, a coordinator can store a hint on another node that is up. The hint contains the write and the identity of the intended replica. When that replica returns, the node holding the hint forwards the write and deletes the hint. Hinted handoff is a temporary buffer for availability during a short outage. It is not a full anti-entropy repair: a hint that expires, or a node that never comes back, still leaves the data to be reconciled by another mechanism."
+  },
+  {
+    "id": "merkle-anti-entropy",
+    "title": "Merkle trees for anti-entropy",
+    "text": "Anti-entropy compares replicas in the background and repairs differences that online requests missed. A Merkle tree hashes ranges of keys so two replicas can compare a root hash and then only the branches that differ, instead of shipping every key. The mismatched leaves are exchanged until the ranges match. This finds silent divergence. It does not depend on a coordinator having saved a hint while a node was down, and it is willing to run long after the outage."
+  },
+  {
+    "id": "read-repair",
+    "title": "Read repair",
+    "text": "During a quorum read the coordinator may receive different versions from different replicas. It returns the newest version to the client and writes that version back to the replicas that responded with something older. The repair is a side effect of a read, so data that is never read can stay stale. Read repair narrows divergence on the hot key set. It does not buffer writes for a replica that was unreachable at the time of the write."
+  },
+  {
+    "id": "cost-based-optimizer",
+    "title": "Cost-based query optimization",
+    "text": "A cost-based optimizer enumerates legal plans for a statement and estimates a cost for each one from statistics: row counts, distinct values, and histograms. The cost model turns those estimates into expected pages read, CPU work, and sometimes network transfer. The planner picks the plan with the lowest estimated cost, not the plan with the fewest operators. Bad statistics produce bad costs, so the choice can be wrong even when the enumeration is complete. The component that does this comparison is the optimizer, not the execution engine that later runs the chosen plan."
+  },
+  {
+    "id": "predicate-pushdown",
+    "title": "Predicate pushdown",
+    "text": "Predicate pushdown applies a filter as close to the scan as possible, including inside a storage engine or a columnar reader, so rows that fail the predicate are never passed upward. A join then sees a smaller input. The filter has to be one the lower layer can evaluate from the columns it reads. Pushdown is a placement decision about a predicate the query already has. It is not the layout of the file and it does not by itself estimate the cost of alternative join orders."
+  },
+  {
+    "id": "columnar-storage",
+    "title": "Columnar storage",
+    "text": "A columnar table stores each column in its own run of values, often compressed. An aggregation that needs two measures out of a wide row reads those two columns and skips the rest, which is why analytic scans move far less data than a row store that would load every field of every row. Compression works well because a column is a sequence of similar values. The layout is a poor fit for queries that fetch a single entire row by key, since that row's fields are spread across many column files."
+  },
+  {
+    "id": "join-ordering",
+    "title": "Join order",
+    "text": "Join order is the sequence in which an optimizer joins relations. A selective join placed early shrinks the intermediate result that later joins have to process. The number of bushy or left-deep shapes grows quickly with the number of tables, so the planner searches a limited space and costs each candidate with its cardinality estimates. Choosing an order is one input to plan cost. It does not collect table statistics and it does not decide whether a predicate can be evaluated inside the scan."
+  },
+  {
+    "id": "at-least-once-delivery",
+    "title": "At-least-once delivery",
+    "text": "At-least-once delivery means the broker will keep offering a message until the consumer acknowledges it. If the consumer processes the message and crashes before the acknowledgement is stored, the message is delivered again. Duplicates are therefore part of the contract, and the consumer has to be idempotent or deduplicate. The guarantee is weaker than exactly-once and stronger than at-most-once, which would drop the message instead of retrying. Acknowledgement after processing is what creates the duplicate window."
+  },
+  {
+    "id": "effective-exactly-once",
+    "title": "Effectively exactly-once processing",
+    "text": "Effectively exactly-once processing is the appearance of a single effect even though the transport may deliver a message more than once. The usual construction is at-least-once delivery plus an idempotent sink: a transaction that writes the consumer offset and the business effect together, or a deduplication key the sink stores. The phrase does not mean the network never retransmits. It means a retry does not apply the effect a second time. Systems that advertise this still require the sink to participate in the deduplication."
+  },
+  {
+    "id": "consumer-backpressure",
+    "title": "Consumer backpressure",
+    "text": "Backpressure is a signal from a slower consumer to a faster producer to slow down or to pause sends. Without it, the consumer's buffer grows without a bound and eventually exhausts memory or forces a silent drop. The signal can be a bounded queue that blocks the poll loop, a credit the consumer grants, or a delayed acknowledgement that stops the broker from pushing more. Backpressure protects the consumer. It does not define whether a redelivered message is a duplicate."
+  },
+  {
+    "id": "change-data-capture",
+    "title": "Change data capture from the log",
+    "text": "Change data capture tails the database log and turns committed row changes into a stream of events. Because it reads the log the storage engine already writes, the application does not insert a separate outbox row and does not take a second lock on a broker. Downstream consumers see the order of commits the log recorded. Schema changes and log retention become operational concerns: if the log is truncated before the consumer reads it, the stream has a gap. CDC is a log tail, not a two-phase commit with the broker."
+  },
+  {
+    "id": "hyperloglog",
+    "title": "HyperLogLog cardinality",
+    "text": "HyperLogLog estimates how many distinct values are in a multiset while storing only a few kilobytes. It hashes each value, watches the length of the leading-zero run in the hash, and keeps the maximum run length observed in each of many registers. Rare long runs are evidence of many distinct hashes. The harmonic mean of the registers, with a small bias correction, is the cardinality estimate. The sketch answers how many distinct values appeared, not how often one particular item appeared, and it never stores the items themselves."
+  },
+  {
+    "id": "count-min-sketch",
+    "title": "Count-Min sketch",
+    "text": "A Count-Min sketch estimates the frequency of individual items in a stream. Each item is hashed by several independent functions into a small table of counters, and every selected counter is incremented. The estimate for an item is the minimum of its counters, which overestimates when other items collide and does not underestimate. The structure is useful for heavy hitters. It does not estimate the number of distinct items in the stream, because a counter tracks frequency rather than the first time an item is seen."
+  },
+  {
+    "id": "skiplists",
+    "title": "Skip lists",
+    "text": "A skip list is a linked sequence of keys plus additional layers of express lanes that skip ahead. A search starts at the top layer and drops down when the next key would pass the target, which gives expected logarithmic time without rebalancing a tree. Some storage engines use a skip list as the in-memory ordered structure for a memtable because inserts splice a node in place. The structure is an ordered index. It is not a cardinality sketch and it does not hash keys into registers."
+  },
+  {
+    "id": "page-checksums",
+    "title": "Page checksums",
+    "text": "A page checksum is a short digest stored in the header of a database page and recomputed when the page is read. If the bytes were torn by a crash during a write, or corrupted on disk, the digest no longer matches and the engine refuses to treat the page as valid. Checksums detect damage. They do not repair it; recovery still needs a replica or a log to rebuild the page. A checksum also does not order transactions. It only answers whether this page image is intact."
+  },
+  {
+    "id": "cap-theorem",
+    "title": "CAP during a partition",
+    "text": "The CAP observation is about a replicated service during a network partition. While the partition lasts, the service cannot both answer every request with the latest write and remain available on both sides. One side can keep serving and risk stale or divergent answers, or it can refuse requests it cannot prove are linearizable. Outside a partition the tradeoff is not forced in the same way. CAP is not a statement that a database must permanently give up consistency, and it does not specify quorum sizes."
+  },
+  {
+    "id": "gossip-membership",
+    "title": "Gossip membership",
+    "text": "Gossip membership spreads liveness information by having each node periodically tell a random peer what it believes about who is up. The state converges without a central registry, and a failed node is suspected after several missed rounds. The protocol is used to maintain a peer list for other distributed mechanisms. Gossip does not replicate user data and it does not elect a single leader. It only moves membership and, often, a small amount of metadata."
+  },
+  {
+    "id": "connection-pooling",
+    "title": "Connection pooling",
+    "text": "A connection pool keeps a set of open database sessions and lends them to callers so each request does not pay a handshake and authentication. The pool limits how many sessions exist at once. When every session is checked out, new callers wait or fail, which is a form of load shedding at the client. Pooling does not change isolation, durability, or query plans. A session returned to the pool should be reset so a later borrower does not inherit an open transaction or a session variable."
+  },
+  {
+    "id": "fencing-tokens",
+    "title": "Fencing tokens",
+    "text": "A fencing token is a monotonically increasing number issued with a lease. Every write to the protected resource carries the token, and the resource rejects a write whose token is older than the highest it has accepted. If a lease holder is paused and wakes up after a new holder has been appointed, its writes still carry the old token and are refused. The token closes the window in which a stale holder and a new holder would both write. It assumes the storage or lock service remembers the highest token. It does not elect a Raft leader."
+  },
+  {
+    "id": "binary-log-shipping",
+    "title": "Shipping a binary log to a standby",
+    "text": "Binary log shipping sends the primary's commit stream to a standby so the standby can apply the same operations and take over later. The standby is a second copy of the database, often across a network link, and lag is the amount of log it has not applied. Shipping supports failover and read replicas. It is not the local outbox a service uses to publish a business event, and applying the log on a standby does not emit a message to an application broker."
+  }
+]

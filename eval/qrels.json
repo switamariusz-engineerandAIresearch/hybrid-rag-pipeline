@@ -1,0 +1,217 @@
+[
+  {
+    "query_id": "q01",
+    "doc_id": "wal-recovery",
+    "relevance": 2
+  },
+  {
+    "query_id": "q01",
+    "doc_id": "checkpoint-recovery",
+    "relevance": 1
+  },
+  {
+    "query_id": "q02",
+    "doc_id": "checkpoint-recovery",
+    "relevance": 2
+  },
+  {
+    "query_id": "q02",
+    "doc_id": "wal-recovery",
+    "relevance": 1
+  },
+  {
+    "query_id": "q03",
+    "doc_id": "lsm-ingestion",
+    "relevance": 2
+  },
+  {
+    "query_id": "q03",
+    "doc_id": "lsm-write-amplification",
+    "relevance": 1
+  },
+  {
+    "query_id": "q04",
+    "doc_id": "lsm-bloom-filters",
+    "relevance": 2
+  },
+  {
+    "query_id": "q04",
+    "doc_id": "lsm-ingestion",
+    "relevance": 1
+  },
+  {
+    "query_id": "q05",
+    "doc_id": "covering-indexes",
+    "relevance": 2
+  },
+  {
+    "query_id": "q06",
+    "doc_id": "snapshot-write-skew",
+    "relevance": 2
+  },
+  {
+    "query_id": "q06",
+    "doc_id": "mvcc-snapshots",
+    "relevance": 1
+  },
+  {
+    "query_id": "q06",
+    "doc_id": "isolation-levels",
+    "relevance": 1
+  },
+  {
+    "query_id": "q07",
+    "doc_id": "two-phase-locking",
+    "relevance": 2
+  },
+  {
+    "query_id": "q07",
+    "doc_id": "isolation-levels",
+    "relevance": 1
+  },
+  {
+    "query_id": "q08",
+    "doc_id": "two-phase-commit",
+    "relevance": 2
+  },
+  {
+    "query_id": "q09",
+    "doc_id": "transactional-outbox",
+    "relevance": 2
+  },
+  {
+    "query_id": "q09",
+    "doc_id": "change-data-capture",
+    "relevance": 1
+  },
+  {
+    "query_id": "q10",
+    "doc_id": "idempotency-keys",
+    "relevance": 2
+  },
+  {
+    "query_id": "q10",
+    "doc_id": "at-least-once-delivery",
+    "relevance": 1
+  },
+  {
+    "query_id": "q10",
+    "doc_id": "effective-exactly-once",
+    "relevance": 1
+  },
+  {
+    "query_id": "q11",
+    "doc_id": "raft-leader-election",
+    "relevance": 2
+  },
+  {
+    "query_id": "q11",
+    "doc_id": "raft-log-replication",
+    "relevance": 1
+  },
+  {
+    "query_id": "q12",
+    "doc_id": "paxos-prepare-phase",
+    "relevance": 2
+  },
+  {
+    "query_id": "q13",
+    "doc_id": "lamport-clocks",
+    "relevance": 2
+  },
+  {
+    "query_id": "q13",
+    "doc_id": "vector-clocks",
+    "relevance": 1
+  },
+  {
+    "query_id": "q14",
+    "doc_id": "vector-clocks",
+    "relevance": 2
+  },
+  {
+    "query_id": "q14",
+    "doc_id": "lamport-clocks",
+    "relevance": 1
+  },
+  {
+    "query_id": "q15",
+    "doc_id": "consistent-hashing",
+    "relevance": 2
+  },
+  {
+    "query_id": "q16",
+    "doc_id": "quorum-replication",
+    "relevance": 2
+  },
+  {
+    "query_id": "q16",
+    "doc_id": "hinted-handoff",
+    "relevance": 1
+  },
+  {
+    "query_id": "q16",
+    "doc_id": "read-repair",
+    "relevance": 1
+  },
+  {
+    "query_id": "q17",
+    "doc_id": "hinted-handoff",
+    "relevance": 2
+  },
+  {
+    "query_id": "q17",
+    "doc_id": "merkle-anti-entropy",
+    "relevance": 1
+  },
+  {
+    "query_id": "q18",
+    "doc_id": "cost-based-optimizer",
+    "relevance": 2
+  },
+  {
+    "query_id": "q18",
+    "doc_id": "join-ordering",
+    "relevance": 1
+  },
+  {
+    "query_id": "q19",
+    "doc_id": "columnar-storage",
+    "relevance": 2
+  },
+  {
+    "query_id": "q19",
+    "doc_id": "predicate-pushdown",
+    "relevance": 1
+  },
+  {
+    "query_id": "q20",
+    "doc_id": "hyperloglog",
+    "relevance": 2
+  },
+  {
+    "query_id": "q21",
+    "doc_id": "at-least-once-delivery",
+    "relevance": 2
+  },
+  {
+    "query_id": "q21",
+    "doc_id": "effective-exactly-once",
+    "relevance": 1
+  },
+  {
+    "query_id": "q21",
+    "doc_id": "idempotency-keys",
+    "relevance": 1
+  },
+  {
+    "query_id": "q22",
+    "doc_id": "fencing-tokens",
+    "relevance": 2
+  },
+  {
+    "query_id": "q22",
+    "doc_id": "raft-leader-leases",
+    "relevance": 1
+  }
+]

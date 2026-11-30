@@ -1,0 +1,90 @@
+[
+  {
+    "id": "q01",
+    "text": "How does a storage engine redo committed updates and discard incomplete ones after a process crash?"
+  },
+  {
+    "id": "q02",
+    "text": "Why can crash recovery avoid replaying the log from the first record?"
+  },
+  {
+    "id": "q03",
+    "text": "When is an LSM-tree a better fit than a B-tree?"
+  },
+  {
+    "id": "q04",
+    "text": "How do Bloom filters cut down unnecessary disk reads during an LSM lookup?"
+  },
+  {
+    "id": "q05",
+    "text": "What is a covering index and why can it satisfy a query without reading the base row?"
+  },
+  {
+    "id": "q06",
+    "text": "Which anomaly remains possible under snapshot isolation when two transactions write different items after reading the same predicate?"
+  },
+  {
+    "id": "q07",
+    "text": "How does two-phase locking stop a transaction from reading another transaction's uncommitted write?"
+  },
+  {
+    "id": "q08",
+    "text": "How does a coordinator commit or abort a transaction that spans several databases?"
+  },
+  {
+    "id": "q09",
+    "text": "How can a service update its own database and emit an event without a distributed transaction across the message broker?"
+  },
+  {
+    "id": "q10",
+    "text": "What lets a client retry a payment request without charging the customer twice?"
+  },
+  {
+    "id": "q11",
+    "text": "How does Raft choose a new leader when the current leader stops sending heartbeats?"
+  },
+  {
+    "id": "q12",
+    "text": "What does the prepare request accomplish in single-decree Paxos?"
+  },
+  {
+    "id": "q13",
+    "text": "Which scalar logical clock orders events so that if A happened before B, A's clock is less than B's, without consulting wall-clock time?"
+  },
+  {
+    "id": "q14",
+    "text": "How can a replica tell that two updates were concurrent rather than ordered?"
+  },
+  {
+    "id": "q15",
+    "text": "Why does consistent hashing move only a fraction of the keys when a cache node is added?"
+  },
+  {
+    "id": "q16",
+    "text": "In quorum replication, which acknowledgements must a coordinator collect for a read and for a write?"
+  },
+  {
+    "id": "q17",
+    "text": "How are writes that arrived while a replica was down delivered later from a peer that stored them temporarily?"
+  },
+  {
+    "id": "q18",
+    "text": "How does a cost-based optimizer compare alternative SQL execution plans?"
+  },
+  {
+    "id": "q19",
+    "text": "Why can an analytic aggregation read far less data from a columnar table than from a row store?"
+  },
+  {
+    "id": "q20",
+    "text": "How can a sketch estimate the number of distinct values in a few kilobytes without storing the values?"
+  },
+  {
+    "id": "q21",
+    "text": "What delivery guarantee can still present duplicate messages and therefore needs an idempotent consumer?"
+  },
+  {
+    "id": "q22",
+    "text": "What is a fencing token meant to stop when a paused lease holder wakes up and tries to write?"
+  }
+]
